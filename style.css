@@ -142,13 +142,12 @@ h1:hover {
     left: 0;
     display: none;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     padding: 5px 7px;
-    background-color: rgb(0 0 0 / .2);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background-color: rgb(0 0 0 / .5);
+    backdrop-filter: blur(50px);
+    -webkit-backdrop-filter: blur(50px);
     color: #fff;
-    border-radius: 1px;
     pointer-events: none;
     z-index: 9999;
     opacity: 0;
@@ -177,8 +176,8 @@ h1:hover {
 
 @media (hover: hover) and (pointer: fine) {
     .stack,
-    .stack > [data-pos="0"],
-    .stack img {
+    .stack img,
+    .stack > [data-pos="0"] {
         cursor: none;
     }
 
@@ -192,7 +191,7 @@ h1:hover {
         padding-top: max(36px, calc(20px + env(safe-area-inset-top)));
     }
 
-    .text:last-of-type {
+    .content + .text {
         padding-bottom: max(36px, calc(20px + env(safe-area-inset-bottom)));
     }
 }

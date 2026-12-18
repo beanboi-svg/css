@@ -28,8 +28,7 @@
         }
     });
 
-    stack.addEventListener('click', (event) => {
-        const top = event.target.closest('[data-pos="0"]');
+    function advanceStack(top) {
         if (!top || lock) return;
 
         lock = true;
@@ -56,24 +55,81 @@
                 lock = false;
             }, 340);
         }, 340);
+    }
+
+    stack.addEventListener('click', (event) => {
+        advanceStack(event.target.closest('[data-pos="0"]'));
     });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let touchTarget = null;
+
+    stack.addEventListener('touchstart', (event) => {
+        if (event.touches.length !== 1) return;
+        touchStartX = event.touches[0].clientX;
+        touchStartY = event.touches[0].clientY;
+        touchTarget = event.target.closest('[data-pos="0"]');
+    }, { passive: true });
+
+    stack.addEventListener('touchend', (event) => {
+        if (!touchTarget || event.changedTouches.length !== 1) return;
+        const dx = event.changedTouches[0].clientX - touchStartX;
+        const dy = event.changedTouches[0].clientY - touchStartY;
+
+        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) {
+            advanceStack(touchTarget);
+        }
+        touchTarget = null;
+    }, { passive: true });
 
     const cursor = document.querySelector('.cursor');
     const isDesktop = window.matchMedia('(hover: hover) and (pointer: fine)');
 
     if (cursor && isDesktop.matches) {
-        const moveCursor = (event) => {
-            cursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
+        let targetX = 0;
+        let targetY = 0;
+        let currentX = 0;
+        let currentY = 0;
+        let rafId = null;
+        let isVisible = false;
+
+        const render = () => {
+            currentX += (targetX - currentX) * 0.22;
+            currentY += (targetY - currentY) * 0.22;
+            cursor.style.transform = `translate3d(${currentX.toFixed(2)}px, ${currentY.toFixed(2)}px, 0) translate(-50%, -50%)`;
+
+            const settled = Math.abs(targetX - currentX) < 0.1 && Math.abs(targetY - currentY) < 0.1;
+            if (isVisible || !settled) {
+                rafId = requestAnimationFrame(render);
+            } else {
+                rafId = null;
+            }
+        };
+
+        const startLoop = () => {
+            if (!rafId) {
+                rafId = requestAnimationFrame(render);
+            }
         };
 
         stack.addEventListener('mouseenter', (event) => {
-            moveCursor(event);
+            targetX = currentX = event.clientX;
+            targetY = currentY = event.clientY;
+            cursor.style.transform = `translate3d(${currentX}px, ${currentY}px, 0) translate(-50%, -50%)`;
+            isVisible = true;
             cursor.classList.add('is-visible');
+            startLoop();
         });
 
-        stack.addEventListener('mousemove', moveCursor);
+        stack.addEventListener('mousemove', (event) => {
+            targetX = event.clientX;
+            targetY = event.clientY;
+            startLoop();
+        });
 
         stack.addEventListener('mouseleave', () => {
+            isVisible = false;
             cursor.classList.remove('is-visible');
         });
     }
