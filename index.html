@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="loader"><span>Loading</span></div>
     <div class="text">
         <div>Finding</div>
         <div>My</div>
@@ -23,9 +24,9 @@
     </div>
     <div class="content">
         <div class="stack">
-            <img src="assets/image_one.png" alt="Photo 1" data-pos="0" draggable="false">
-            <img src="assets/image_two.png" alt="Photo 2" data-pos="1" draggable="false">
-            <img src="assets/image_three.png" alt="Photo 3" data-pos="2" draggable="false">
+            <img src="assets/image_one.jpg" alt="Photo 1" data-pos="0" draggable="false" fetchpriority="high" decoding="async">
+            <img src="assets/image_two.jpg" alt="Photo 2" data-pos="1" draggable="false" decoding="async">
+            <img src="assets/image_three.jpg" alt="Photo 3" data-pos="2" draggable="false" decoding="async">
         </div>
     </div>
     <div class="text">

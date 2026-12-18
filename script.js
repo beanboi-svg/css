@@ -1,8 +1,85 @@
 (() => {
+    const loader = document.querySelector('.loader');
     const stack = document.querySelector('.stack');
     if (!stack) return;
 
     const cards = [...stack.children];
+
+    if (loader) {
+        const hasLoaded = document.cookie.split('; ').some((c) => c === 'loaded=1');
+
+        if (hasLoaded) {
+            loader.style.display = 'none';
+        } else {
+            const loaderText = loader.querySelector('span') || loader;
+            const minDelay = 2000;
+            const startTime = performance.now();
+            let imagesReady = false;
+            let finished = false;
+
+            const easeProgress = (t) => {
+                // Piecewise progress with natural pauses around 28%, 64%, and 88%
+                if (t < 0.18) return (t / 0.18) * 0.28;
+                if (t < 0.30) return 0.28;
+                if (t < 0.52) return 0.28 + ((t - 0.30) / 0.22) * 0.36;
+                if (t < 0.65) return 0.64;
+                if (t < 0.82) return 0.64 + ((t - 0.65) / 0.17) * 0.24;
+                if (t < 0.90) return 0.88;
+                return 0.88 + ((t - 0.90) / 0.10) * 0.12;
+            };
+
+            const finishLoader = () => {
+                if (finished) return;
+                finished = true;
+                loaderText.textContent = 'Loading 100%';
+                loader.classList.add('is-hidden');
+                document.cookie = 'loaded=1; path=/; SameSite=Lax';
+            };
+
+            const tick = () => {
+                const elapsed = performance.now() - startTime;
+                const t = Math.min(1, elapsed / minDelay);
+
+                if (t < 1) {
+                    const pct = Math.floor(easeProgress(t) * 100);
+                    loaderText.textContent = `Loading ${pct}%`;
+                    requestAnimationFrame(tick);
+                } else if (!imagesReady) {
+                    loaderText.textContent = 'Loading 99%';
+                    requestAnimationFrame(tick);
+                } else {
+                    finishLoader();
+                }
+            };
+
+            requestAnimationFrame(tick);
+
+            const images = cards.filter((el) => el.tagName === 'IMG');
+            let remaining = images.length;
+
+            if (remaining === 0) {
+                imagesReady = true;
+            } else {
+                const onDone = () => {
+                    remaining -= 1;
+                    if (remaining <= 0) imagesReady = true;
+                };
+
+                images.forEach((img) => {
+                    if (img.complete) {
+                        onDone();
+                    } else {
+                        img.addEventListener('load', onDone, { once: true });
+                        img.addEventListener('error', onDone, { once: true });
+                    }
+                });
+
+                window.addEventListener('load', () => {
+                    imagesReady = true;
+                }, { once: true });
+            }
+        }
+    }
     const total = cards.length;
     let lock = false;
     let prevAngle = null;
