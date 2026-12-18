@@ -136,6 +136,56 @@ h1:hover {
     text-decoration: underline;
 }
 
+.cursor {
+    position: fixed;
+    top: 0;
+    left: 0;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 7px;
+    background-color: rgb(0 0 0 / .2);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: #fff;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    will-change: transform, opacity;
+}
+
+.cursor.is-visible {
+    opacity: 1;
+}
+
+.cursor svg,
+.svg {
+    height: 8px;
+    width: auto;
+    display: block;
+    flex-shrink: 0;
+}
+
+.cursor-text {
+    font: 400 10px/10px 'Geist Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .stack,
+    .stack > [data-pos="0"],
+    .stack img {
+        cursor: none;
+    }
+
+    .cursor {
+        display: inline-flex;
+    }
+}
+
 @media (max-width: 768px) {
     .text:first-of-type {
         padding-top: max(36px, calc(20px + env(safe-area-inset-top)));

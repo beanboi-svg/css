@@ -57,4 +57,24 @@
             }, 340);
         }, 340);
     });
+
+    const cursor = document.querySelector('.cursor');
+    const isDesktop = window.matchMedia('(hover: hover) and (pointer: fine)');
+
+    if (cursor && isDesktop.matches) {
+        const moveCursor = (event) => {
+            cursor.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0) translate(-50%, -50%)`;
+        };
+
+        stack.addEventListener('mouseenter', (event) => {
+            moveCursor(event);
+            cursor.classList.add('is-visible');
+        });
+
+        stack.addEventListener('mousemove', moveCursor);
+
+        stack.addEventListener('mouseleave', () => {
+            cursor.classList.remove('is-visible');
+        });
+    }
 })();
