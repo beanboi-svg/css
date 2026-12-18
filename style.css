@@ -148,6 +148,7 @@ h1:hover {
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     color: #fff;
+    border-radius: 1px;
     pointer-events: none;
     z-index: 9999;
     opacity: 0;
