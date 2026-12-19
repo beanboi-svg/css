@@ -1,85 +1,8 @@
 (() => {
-    const loader = document.querySelector('.loader');
     const stack = document.querySelector('.stack');
     if (!stack) return;
 
-    const cards = [...stack.children];
-
-    if (loader) {
-        const hasLoaded = document.cookie.split('; ').some((c) => c === 'loaded=1');
-
-        if (hasLoaded) {
-            loader.style.display = 'none';
-        } else {
-            const loaderText = loader.querySelector('span') || loader;
-            const minDelay = 2000;
-            const startTime = performance.now();
-            let imagesReady = false;
-            let finished = false;
-
-            const easeProgress = (t) => {
-                // Piecewise progress with natural pauses around 28%, 64%, and 88%
-                if (t < 0.18) return (t / 0.18) * 0.28;
-                if (t < 0.30) return 0.28;
-                if (t < 0.52) return 0.28 + ((t - 0.30) / 0.22) * 0.36;
-                if (t < 0.65) return 0.64;
-                if (t < 0.82) return 0.64 + ((t - 0.65) / 0.17) * 0.24;
-                if (t < 0.90) return 0.88;
-                return 0.88 + ((t - 0.90) / 0.10) * 0.12;
-            };
-
-            const finishLoader = () => {
-                if (finished) return;
-                finished = true;
-                loaderText.textContent = 'Loading 100%';
-                loader.classList.add('is-hidden');
-                document.cookie = 'loaded=1; path=/; SameSite=Lax';
-            };
-
-            const tick = () => {
-                const elapsed = performance.now() - startTime;
-                const t = Math.min(1, elapsed / minDelay);
-
-                if (t < 1) {
-                    const pct = Math.floor(easeProgress(t) * 100);
-                    loaderText.textContent = `Loading ${pct}%`;
-                    requestAnimationFrame(tick);
-                } else if (!imagesReady) {
-                    loaderText.textContent = 'Loading 99%';
-                    requestAnimationFrame(tick);
-                } else {
-                    finishLoader();
-                }
-            };
-
-            requestAnimationFrame(tick);
-
-            const images = cards.filter((el) => el.tagName === 'IMG');
-            let remaining = images.length;
-
-            if (remaining === 0) {
-                imagesReady = true;
-            } else {
-                const onDone = () => {
-                    remaining -= 1;
-                    if (remaining <= 0) imagesReady = true;
-                };
-
-                images.forEach((img) => {
-                    if (img.complete) {
-                        onDone();
-                    } else {
-                        img.addEventListener('load', onDone, { once: true });
-                        img.addEventListener('error', onDone, { once: true });
-                    }
-                });
-
-                window.addEventListener('load', () => {
-                    imagesReady = true;
-                }, { once: true });
-            }
-        }
-    }
+    const cards = [...stack.querySelectorAll('img')];
     const total = cards.length;
     let lock = false;
     let prevAngle = null;
@@ -210,4 +133,202 @@
             cursor.classList.remove('is-visible');
         });
     }
+
+    // Snowing animation & accumulation along the bottom of the viewport
+    const snowCanvas = document.getElementById('snow-canvas');
+    const bottomSnowCanvas = document.getElementById('bottom-snow');
+
+    if (snowCanvas && bottomSnowCanvas) {
+        const ctx = snowCanvas.getContext('2d');
+        const bCtx = bottomSnowCanvas.getContext('2d');
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        let width = 0;
+        let height = 0;
+        const bottomSnowHeight = 34;
+        let snowHeights = [];
+        const maxSnowHeight = 20;
+
+        const resize = () => {
+            const prevWidth = width;
+            width = window.innerWidth;
+            height = window.innerHeight;
+            snowCanvas.width = Math.floor(width * dpr);
+            snowCanvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            if (width !== prevWidth) {
+                const oldHeights = snowHeights;
+                bottomSnowCanvas.width = Math.floor(width * dpr);
+                bottomSnowCanvas.height = Math.floor(bottomSnowHeight * dpr);
+                bCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                snowHeights = new Float32Array(width);
+                if (oldHeights.length > 0) {
+                    for (let i = 0; i < width; i++) {
+                        const srcIdx = Math.min(
+                            oldHeights.length - 1,
+                            Math.floor((i / width) * oldHeights.length)
+                        );
+                        snowHeights[i] = oldHeights[srcIdx];
+                    }
+                } else {
+                    // Start with a subtle initial snowbank along the bottom edge
+                    for (let i = 0; i < width; i++) {
+                        snowHeights[i] = 4 + Math.sin(i * 0.02) * 1.8 + Math.sin(i * 0.045) * 0.8;
+                    }
+                }
+            }
+        };
+
+        resize();
+        window.addEventListener('resize', resize);
+
+        const flakeCount = Math.min(110, Math.max(50, Math.floor((window.innerWidth * window.innerHeight) / 14000)));
+        const flakes = Array.from({ length: flakeCount }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: randomBetween(1.4, 3.6),
+            vy: randomBetween(0.55, 1.55),
+            vx: randomBetween(-0.25, 0.25),
+            swayAmp: randomBetween(0.2, 0.7),
+            swayFreq: randomBetween(0.008, 0.02),
+            phase: Math.random() * Math.PI * 2,
+            alpha: randomBetween(0.45, 0.9)
+        }));
+
+        const depositSnow = (xPos, amount) => {
+            const center = Math.round(xPos);
+            const radius = 18;
+            for (let dx = -radius; dx <= radius; dx++) {
+                const idx = center + dx;
+                if (idx < 0 || idx >= width) continue;
+                const falloff = Math.exp(-(dx * dx) / (2 * 7 * 7));
+                snowHeights[idx] = Math.min(maxSnowHeight, snowHeights[idx] + amount * falloff);
+            }
+        };
+
+        const drawBottomSnow = () => {
+            bCtx.clearRect(0, 0, width, bottomSnowHeight);
+            const baseY = bottomSnowHeight;
+
+            bCtx.beginPath();
+            bCtx.moveTo(0, baseY);
+            for (let x = 0; x < width; x++) {
+                bCtx.lineTo(x, baseY - snowHeights[x]);
+            }
+            bCtx.lineTo(width, baseY);
+            bCtx.closePath();
+
+            const grad = bCtx.createLinearGradient(0, baseY - maxSnowHeight, 0, baseY);
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.55, '#eaf1f8');
+            grad.addColorStop(1, '#d6e3f0');
+
+            bCtx.fillStyle = grad;
+            bCtx.shadowColor = 'rgba(130, 155, 185, 0.25)';
+            bCtx.shadowBlur = 4;
+            bCtx.shadowOffsetY = -1;
+            bCtx.fill();
+
+            bCtx.shadowColor = 'transparent';
+            bCtx.strokeStyle = 'rgba(165, 188, 214, 0.6)';
+            bCtx.lineWidth = 1;
+            bCtx.beginPath();
+            for (let x = 0; x < width; x++) {
+                const y = baseY - snowHeights[x];
+                if (x === 0) bCtx.moveTo(x, y);
+                else bCtx.lineTo(x, y);
+            }
+            bCtx.stroke();
+        };
+
+        let tickCount = 0;
+        const animateSnow = () => {
+            tickCount += 1;
+            ctx.clearRect(0, 0, width, height);
+
+            for (let i = 0; i < flakes.length; i++) {
+                const f = flakes[i];
+                f.y += f.vy;
+                f.x += f.vx + Math.sin(tickCount * f.swayFreq + f.phase) * f.swayAmp;
+
+                if (f.x < -10) f.x = width + 10;
+                if (f.x > width + 10) f.x = -10;
+
+                if (f.y >= height - 2) {
+                    depositSnow(f.x, f.r * 0.35);
+                    f.y = -10;
+                    f.x = Math.random() * width;
+                }
+
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(185, 205, 228, ${f.alpha})`;
+                ctx.fill();
+            }
+
+            drawBottomSnow();
+            requestAnimationFrame(animateSnow);
+        };
+
+        requestAnimationFrame(animateSnow);
+    }
+
+    // Play snow sound for 5 seconds on load or when typing "snow"
+    const snowAudio = new Audio('assets/snow-sound.mp3');
+    snowAudio.volume = 0;
+    snowAudio.preload = 'auto';
+
+    let audioRaf = null;
+    const playSnowSound = () => {
+        if (audioRaf) {
+            cancelAnimationFrame(audioRaf);
+            audioRaf = null;
+        }
+
+        snowAudio.currentTime = 0;
+        const duration = 5000;
+        const fadeInMs = 1000;
+        const fadeOutMs = 1000;
+        const maxVolume = 0.6;
+        const startTime = performance.now();
+
+        const updateVolume = () => {
+            const elapsed = performance.now() - startTime;
+            if (elapsed >= duration) {
+                snowAudio.volume = 0;
+                snowAudio.pause();
+                snowAudio.currentTime = 0;
+                audioRaf = null;
+                return;
+            }
+
+            if (elapsed < fadeInMs) {
+                snowAudio.volume = (elapsed / fadeInMs) * maxVolume;
+            } else if (elapsed > duration - fadeOutMs) {
+                snowAudio.volume = Math.max(0, ((duration - elapsed) / fadeOutMs) * maxVolume);
+            } else {
+                snowAudio.volume = maxVolume;
+            }
+
+            audioRaf = requestAnimationFrame(updateVolume);
+        };
+
+        snowAudio.play().then(() => {
+            audioRaf = requestAnimationFrame(updateVolume);
+        }).catch(() => {});
+    };
+
+    let typedBuffer = '';
+    window.addEventListener('keydown', (event) => {
+        if (event.key.length !== 1) return;
+        typedBuffer = (typedBuffer + event.key.toLowerCase()).slice(-4);
+        if (typedBuffer === 'snow') {
+            typedBuffer = '';
+            playSnowSound();
+        }
+    });
+
+    playSnowSound();
 })();
